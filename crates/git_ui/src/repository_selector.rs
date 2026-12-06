@@ -286,8 +286,8 @@ impl PickerDelegate for RepositorySelectorDelegate {
                     }),
             );
 
-        if summary.count > 0 {
-            let status = if summary.conflict > 0 {
+        let status = (summary.count > 0).then(|| {
+            if summary.conflict > 0 {
                 FileStatus::Unmerged(UnmergedStatus {
                     first_head: UnmergedStatusCode::Updated,
                     second_head: UnmergedStatusCode::Updated,
@@ -307,8 +307,29 @@ impl PickerDelegate for RepositorySelectorDelegate {
                     index_status: StatusCode::Added,
                     worktree_status: StatusCode::Unmodified,
                 })
-            };
-            item = item.end_slot(div().pr_2().child(git_status_icon(status)));
+            }
+        });
+        let has_commits_to_pull = repo
+            .branch
+            .as_ref()
+            .and_then(|branch| branch.upstream.as_ref())
+            .and_then(|upstream| upstream.tracking.status())
+            .is_some_and(|tracking| tracking.behind > 0);
+
+        if status.is_some() || has_commits_to_pull {
+            item = item.end_slot(
+                h_flex()
+                    .pr_2()
+                    .gap_1()
+                    .when(has_commits_to_pull, |this| {
+                        this.child(
+                            Icon::new(IconName::ArrowDown)
+                                .size(IconSize::Small)
+                                .color(Color::Info),
+                        )
+                    })
+                    .when_some(status, |this, status| this.child(git_status_icon(status))),
+            );
         }
 
         Some(item)
